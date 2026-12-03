@@ -48,7 +48,9 @@
   var currentKey = '';
   var lastAnswer = null;
 
-  /** What the function says for [key]: the builds, or 'wrong', or throws. */
+  /** What the function says for [key]: the builds, or 'wrong', or throws:
+   *  with `blocked` set when this address has sent too many wrong keys in
+   *  the last hour (ten), which the function refuses for the rest of it. */
   function ask(key) {
     return fetch(ENDPOINT, {
       headers: { Authorization: 'Bearer ' + key },
@@ -56,6 +58,11 @@
       referrerPolicy: 'no-referrer',
     }).then(function (response) {
       if (response.status === 401) return 'wrong';
+      if (response.status === 429) {
+        var blocked = new Error('blocked');
+        blocked.blocked = true;
+        throw blocked;
+      }
       if (!response.ok) throw new Error('HTTP ' + response.status);
       return response.json();
     });
@@ -100,7 +107,10 @@
     });
   }
 
-  function unreachable() {
+  function failure(error) {
+    if (error && error.blocked) {
+      return 'کلیلی هەڵە زۆر جار لێرەوە نووسراوە. دوای کاتژمێرێک هەوڵ بدەرەوە.';
+    }
     return 'پەیوەندی بە ڕاژەکارەوە نەکرا. دواتر هەوڵ بدەرەوە.';
   }
 
@@ -127,8 +137,8 @@
       input.select();
     }).then(function () {
       if (currentKey === key) storeKey(key);
-    }).catch(function () {
-      keyMessage.textContent = unreachable();
+    }).catch(function (error) {
+      keyMessage.textContent = failure(error);
     }).then(function () {
       button.disabled = false;
     });
@@ -150,8 +160,8 @@
       showBuilds(answer);
       var build = answer[platform];
       if (build && build.url) window.location.href = build.url;
-    }).catch(function () {
-      message.textContent = unreachable();
+    }).catch(function (error) {
+      message.textContent = failure(error);
     }).then(function () {
       button.disabled = !canDownload(platform);
     });
@@ -171,7 +181,8 @@
   openWith(saved, function () {
     forgetKey();
     showForm('کلیلەکە گۆڕاوە. کلیلە نوێیەکە بنووسە.');
-  }).catch(function () {
-    showForm(unreachable());
+  }).catch(function (error) {
+    // The key is kept: it may well be right, and this only says not now.
+    showForm(failure(error));
   });
 })();
