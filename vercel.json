@@ -1,4 +1,14 @@
 {
   "cleanUrls": true,
-  "trailingSlash": false
+  "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/download/:key/:platform(mac|windows)",
+      "destination": "/api/download?key=:key&platform=:platform"
+    },
+    {
+      "source": "/download/:key",
+      "destination": "/api/download?key=:key"
+    }
+  ]
 }
